@@ -1,11 +1,14 @@
 import os.path
+import base64
+
+from email.mime.text import MIMEText
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
-SCOPES = ["https://www.googleapis.com/auth/meetings.space.created"]
+SCOPES = ["https://www.googleapis.com/auth/gmail.send"]
 
 def get_credentials():
     creds = None
@@ -28,19 +31,34 @@ def get_credentials():
 
     return creds
 
-def create_meet_space():
+def create_message(to, subject, message_text):
+    message = MIMEText(message_text, "plain", "utf-8")
+    message["to"] = to
+    message["subject"] = subject
+
+    raw_message = base64.urlsafe_b64encode(
+        message.as_bytes()
+    ).decode("utf-8")
+
+    return {"raw": raw_message}
+
+def send_email(to, subject, message_text):
     creds = get_credentials()
+    service = build("gmail", "v1", credentials=creds)
 
-    service = build("meet", "v2", credentials=creds)
+    message = create_message(to, subject, message_text)
 
-    space = service.spaces().create(
-        body={}
+    sent_message = service.users().messages().send(
+        userId="me",
+        body=message
     ).execute()
 
-    print("Google Meet スペースを作成しました")
-    print("スペース名:", space.get("name"))
-    print("参加リンク:", space.get("meetingUri"))
-    print("会議コード:", space.get("meetingCode"))
+    print("メール送信完了")
+    print("Message ID:", sent_message["id"])
 
 if __name__ == "__main__":
-    create_meet_space()
+    send_email(
+        to="dragonball.5656@icloud.com",
+        subject="Gmail APIテスト",
+        message_text="こんにちは。\nGmail APIから送信したメールです。"
+    )
